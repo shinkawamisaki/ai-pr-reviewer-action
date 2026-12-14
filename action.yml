@@ -12,6 +12,10 @@ inputs:
     description: 'AI model to use (e.g., "gemini/gemini-2.5-flash", "claude-opus-4-7", "gpt-4o")'
     required: false
     default: 'gemini/gemini-2.5-flash'
+  temperature:
+    description: 'Sampling temperature for the model, a number between 0 and 2. Default "0" keeps verdicts reproducible. For Gemini 3 models Google recommends their default 1.0 (lower values can cause looping or degraded reasoning), so set "1.0" for them. Set "" to send no temperature and use the model default.'
+    required: false
+    default: '0'
   gemini_api_key:
     description: 'API Key for Google AI Studio (required when using a Gemini model)'
     required: false
@@ -67,6 +71,7 @@ runs:
   env:
     GITHUB_TOKEN: ${{ inputs.github_token }}
     AI_MODEL: ${{ inputs.model }}
+    TEMPERATURE: ${{ inputs.temperature }}
     GEMINI_API_KEY: ${{ inputs.gemini_api_key }}
     ANTHROPIC_API_KEY: ${{ inputs.anthropic_api_key }}
     OPENAI_API_KEY: ${{ inputs.openai_api_key }}
