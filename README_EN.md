@@ -100,6 +100,10 @@ To manage the model centrally via GitHub Variables, register `AI_REVIEWER_MODEL`
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           # Optional: AI model to use (default: 'gemini/gemini-2.5-flash')
           model: 'gemini/gemini-2.5-flash'
+          # Optional: temperature, 0 to 2 (default: '0' for reproducible verdicts).
+          #   For Gemini 3 models set '1.0' as Google recommends (lower values can cause looping or degraded reasoning).
+          #   '' sends no temperature and uses the model default
+          temperature: '0'
           # Optional: Path to your custom rules file. Defaults to '.clinerules'
           # Note: since v3, read from the PR *base* commit (self-reference cut).
           # Criteria files newly added by a PR are not adopted until the next PR
@@ -148,6 +152,8 @@ This mechanically enforces "warning-only while draft; once ready, no merge until
 | Gemini via **Vertex AI** | `vertex_ai/gemini-2.5-flash` etc. | none (WIF/ADC auth, see below) |
 
 For the full list of supported models, see [LiteLLM Providers](https://docs.litellm.ai/docs/providers).
+
+When you use a Gemini 3 model, also set `temperature: '1.0'` (Google recommends keeping Gemini 3 models at their default temperature 1.0; lower values can cause looping or degraded reasoning). The default `'0'` favors reproducible verdicts.
 
 ### Using Vertex AI (no API key, unified GCP billing)
 
@@ -251,6 +257,12 @@ uv venv --python 3.11 --seed /tmp/venv && /tmp/venv/bin/pip install --require-ha
 Do not edit `requirements.txt` by hand.
 
 ## Changelog
+
+### [3.2.0] - 2026-12-14
+- **Added the `temperature` input** (default `'0'`, same behavior as before). For Gemini 3 models, set `'1.0'` as Google recommends.
+  `''` sends no temperature so the model uses its own default. Anything that is not a number between 0 and 2 stops the review with
+  an error (so a typo cannot silently change how verdicts vary)
+- The retry without temperature for models that reject it (3.1.3) works the same with any configured value
 
 ### [3.1.7] - 2026-09-20
 - Added unit tests (`tests/test_reviewer.py`, 33 cases, no API calls) and a CI workflow. The bugs fixed in

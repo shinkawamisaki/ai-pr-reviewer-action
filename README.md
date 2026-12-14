@@ -102,6 +102,10 @@ GitHub Variables でモデルを一元管理したい場合は、リポジトリ
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
           # オプション: 使用するモデル（デフォルト: 'gemini/gemini-2.5-flash'）
           model: 'gemini/gemini-2.5-flash'
+          # オプション: temperature（0〜2・デフォルト: '0'＝判定の再現性を優先）。
+          #   Gemini 3 系は Google の推奨どおり '1.0' を指定（下げると推論のループや性能の低下が起きうる）。
+          #   '' にすると temperature を送らず、モデルの既定値を使います
+          temperature: '0'
           # オプション: 読み込ませたいルールファイルのパス（デフォルト: '.clinerules'。
           #   新規導入なら、ツール非依存の慣習名 'AGENTS.md' を明示するのを推奨）
           # ※ v3 から PR の base コミットから読み込みます（自己参照の遮断）。
@@ -151,6 +155,8 @@ Draft→Ready のすり抜け防止（Pending ゲート）は **Commit Status** 
 | Gemini via **Vertex AI** | `vertex_ai/gemini-2.5-flash` 等 | 不要（WIF/ADC 認証・下記） |
 
 その他 LiteLLM が対応するモデルは [LiteLLM Providers](https://docs.litellm.ai/docs/providers) を参照してください。
+
+Gemini 3 系のモデルを使うときは、`temperature: '1.0'` を併せて指定してください（Google は Gemini 3 系の temperature を既定の 1.0 から下げないよう勧めています。下げると推論のループや性能の低下が起きうるためです）。デフォルトの `'0'` は判定の再現性を優先した値です。
 
 ### Vertex AI 経由で使う（API キー不要・GCP 請求に一本化）
 
@@ -261,6 +267,12 @@ uv venv --python 3.11 --seed /tmp/venv && /tmp/venv/bin/pip install --require-ha
 確認する運用を推奨します。
 
 ## 変更履歴 (Changelog)
+
+### [3.2.0] - 2026-12-14
+- **`temperature` の入力を追加**（デフォルト `'0'`＝これまでと同じ動き）。Gemini 3 系は Google の推奨どおり `'1.0'` を指定する。
+  `''` にすると temperature を送らず、モデルの既定値を使う。0〜2 の数値でない値はエラーで止める（打ち間違いで判定の揺れ方が
+  知らないうちに変わるのを防ぐ）
+- temperature を受け付けないモデルで外して 1 回だけ再試行する動き（3.1.3）は、指定した値でも同じ
 
 ### [3.1.7] - 2026-09-20
 - **単体テストを追加**（`tests/test_reviewer.py`、33 件、API 呼び出しなし）と CI（`.github/workflows/tests.yml`）。

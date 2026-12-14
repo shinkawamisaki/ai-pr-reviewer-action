@@ -86,6 +86,70 @@ def test_temperature_kept_for_models_that_accept_it(rv, monkeypatch):
     assert calls == [{"model": "gemini/gemini-2.5-flash", "messages": [{"role": "user", "content": "prompt"}], "temperature": 0.0}]
 
 
+# ---------------------------------------------------------------- temperature の入力（3.2.0）
+@pytest.mark.parametrize("raw, value", [
+    (None, 0.0),        # 入力が無いときは今までどおり 0
+    ("0", 0.0),
+    ("1.0", 1.0),       # Gemini 3 系に勧める値
+    (" 0.7 ", 0.7),
+    ("2", 2.0),
+])
+def test_parse_temperature(rv, raw, value):
+    assert rv.parse_temperature(raw) == value
+
+
+def test_parse_temperature_empty_means_model_default(rv):
+    assert rv.parse_temperature("") is None
+    assert rv.parse_temperature("   ") is None
+
+
+@pytest.mark.parametrize("raw", ["abc", "-0.1", "2.5", "nan", "inf", "1,0"])
+def test_parse_temperature_rejects_invalid(rv, raw):
+    # 打ち間違いは黙って既定値にせず止める（判定の揺れ方が知らないうちに変わるのを防ぐ）
+    with pytest.raises(ValueError):
+        rv.parse_temperature(raw)
+
+
+def test_configured_temperature_is_sent(rv, monkeypatch):
+    calls = []
+
+    def fake_completion(**kw):
+        calls.append(dict(kw))
+        return _fake_response("RESULT: PASS\nok")
+
+    monkeypatch.setattr(rv.litellm, "completion", fake_completion)
+    rv.call_ai_with_retry("vertex_ai/gemini-3.8-flash", "prompt", temperature=1.0)
+    assert calls[0]["temperature"] == 1.0
+
+
+def test_no_temperature_is_sent_when_none(rv, monkeypatch):
+    calls = []
+
+    def fake_completion(**kw):
+        calls.append(dict(kw))
+        return _fake_response("RESULT: PASS\nok")
+
+    monkeypatch.setattr(rv.litellm, "completion", fake_completion)
+    rv.call_ai_with_retry("vertex_ai/gemini-3.8-flash", "prompt", temperature=None)
+    assert "temperature" not in calls[0]
+
+
+def test_fallback_notice_shows_the_configured_temperature(rv, monkeypatch, capsys):
+    """指定した値を拒否するモデルでも、外して 1 回だけ再試行する（3.1.3 の動きは変えない）。"""
+    calls = []
+
+    def fake_completion(**kw):
+        calls.append(dict(kw))
+        if "temperature" in kw:
+            raise litellm.UnsupportedParamsError(status_code=400, message="temperature=1.0 is not supported")
+        return _fake_response("RESULT: PASS\nok")
+
+    monkeypatch.setattr(rv.litellm, "completion", fake_completion)
+    assert rv.call_ai_with_retry("m", "prompt", temperature=1.0).startswith("RESULT: PASS")
+    assert [c.get("temperature", "(none)") for c in calls] == [1.0, "(none)"]
+    assert "does not accept temperature=1" in capsys.readouterr().out
+
+
 def test_transient_errors_are_retried_then_succeed(rv, monkeypatch):
     attempts = {"n": 0}
 
